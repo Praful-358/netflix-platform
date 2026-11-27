@@ -18,4 +18,4 @@ Terraform starts Jenkins (port 8080) and SonarQube (port 9000) on one EC2 instan
 5. Edit the `environment` block in `jenkins/Jenkinsfile`: set `GITOPS_REPO` to your repo URL and `AWS_REGION` / `NAME`
    if you changed the Terraform defaults.
 
-Only the `main` branch pushes images and updates Git; other branches run tests and scans only.
+Only the `master` branch pushes images and updates Git; other branches run tests and scans only.

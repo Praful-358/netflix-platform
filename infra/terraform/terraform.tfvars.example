@@ -8,7 +8,7 @@ admin_cidrs = ["203.0.113.10/32"] # your public IP: curl -s ifconfig.me
 # Optional: HTTPS + DNS
 # domain_name         = "netflix.example.com"
 # route53_zone_id     = "Z0123456789ABC"
-# acm_certificate_arn = "arn:aws:acm:us-east-1:111122223333:certificate/..."
+# acm_certificate_arn = "arn:aws:acm:ap-south-1:111122223333:certificate/..."
 
 # Phase 2 toggles
 # enable_waf             = true

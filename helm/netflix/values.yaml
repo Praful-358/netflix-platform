@@ -34,7 +34,7 @@ backend:
 # AWS Secrets Manager -> Kubernetes Secret via External Secrets Operator.
 externalSecrets:
   enabled: true
-  region: us-east-1
+  region: ap-south-1
   secretName: netflix/app # name created by Terraform: "<name>/app"
 
 ingress:

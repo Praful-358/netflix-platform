@@ -21,7 +21,7 @@ pipeline {
     NAME            = 'netflix'                // must match terraform var.name
     SONAR_HOST_URL  = 'http://sonarqube:9000'
     SONAR_NETWORK   = 'ci_default'             // docker compose network of /opt/ci
-    GITOPS_REPO     = 'REPO_URL'               // https URL of this repository (no credentials)
+    GITOPS_REPO     = 'https://github.com/Praful-358/netflix-platform.git'               // https URL of this repository (no credentials)
     GITOPS_BRANCH   = 'master'
     NODE_IMAGE      = 'node:20-alpine'
   }
