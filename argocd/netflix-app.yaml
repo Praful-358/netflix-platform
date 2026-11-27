@@ -8,7 +8,7 @@ metadata:
 spec:
   description: Netflix platform
   sourceRepos:
-    - REPO_URL
+    - https://github.com/Praful-358/netflix-platform.git
   destinations:
     - server: https://kubernetes.default.svc
       namespace: netflix
@@ -26,7 +26,7 @@ metadata:
 spec:
   project: netflix
   source:
-    repoURL: REPO_URL
+    repoURL: https://github.com/Praful-358/netflix-platform.git
     targetRevision: master
     path: helm/netflix
     helm:
