@@ -1,0 +1,20 @@
+# Rendered by scripts/render-env-values.sh from `terraform output`.
+# Jenkins rewrites the two `tag:` lines on every successful build (GitOps).
+frontend:
+  image:
+    repository: ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/netflix-frontend
+    tag: "bootstrap"
+
+backend:
+  image:
+    repository: ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/netflix-backend
+    tag: "bootstrap"
+
+externalSecrets:
+  region: us-east-1
+  secretName: netflix/app
+
+ingress:
+  host: ""
+  certificateArn: ""
+  wafAclArn: ""

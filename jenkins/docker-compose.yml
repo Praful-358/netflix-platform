@@ -1,0 +1,40 @@
+services:
+  jenkins:
+    build: .
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    group_add: ["${DOCKER_GID:-999}"]
+    environment:
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_DEFAULT_REGION: ${AWS_REGION:-us-east-1}
+    volumes:
+      # Same path on host and in the container so `docker run -v $WORKSPACE:...` works from pipelines.
+      - /var/jenkins_home:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+
+  sonarqube:
+    image: sonarqube:community
+    restart: unless-stopped
+    ports: ["9000:9000"]
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: ${SONAR_DB_PASSWORD:-change-me-on-first-boot}
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+    depends_on: [sonar-db]
+
+  sonar-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: sonar
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: ${SONAR_DB_PASSWORD:-change-me-on-first-boot}
+    volumes: [sonar_db:/var/lib/postgresql/data]
+
+volumes:
+  sonar_data:
+  sonar_extensions:
+  sonar_db:

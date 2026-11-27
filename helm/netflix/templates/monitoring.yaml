@@ -1,0 +1,65 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: backend
+  labels:
+    {{- include "netflix.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "netflix.selector" (dict "root" . "component" "backend") | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: netflix-alerts
+  labels:
+    {{- include "netflix.labels" . | nindent 4 }}
+spec:
+  groups:
+    - name: netflix.rules
+      rules:
+        - alert: NetflixBackendDown
+          expr: absent(up{job="backend", namespace="{{ .Release.Namespace }}"} == 1)
+          for: 3m
+          labels: { severity: critical }
+          annotations:
+            summary: Backend has no healthy scrape target
+        - alert: NetflixBackendHighErrorRate
+          expr: |
+            sum(rate(http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}",status=~"5.."}[5m]))
+              / sum(rate(http_request_duration_seconds_count{namespace="{{ .Release.Namespace }}"}[5m])) > 0.05
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: More than 5% of backend requests are failing
+        - alert: NetflixBackendSlow
+          expr: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{namespace="{{ .Release.Namespace }}"}[5m]))) > 1
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: Backend p95 latency above 1s
+        - alert: NetflixPodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace="{{ .Release.Namespace }}"}[15m]) > 3
+          labels: { severity: warning }
+          annotations:
+            summary: A Netflix pod is restarting repeatedly
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: netflix-grafana-dashboard
+  labels:
+    grafana_dashboard: "1"
+    {{- include "netflix.labels" . | nindent 4 }}
+data:
+  netflix-backend.json: |-
+{{ .Files.Get "files/dashboard.json" | indent 4 }}
+{{- end }}

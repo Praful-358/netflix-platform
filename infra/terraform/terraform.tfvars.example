@@ -1,0 +1,18 @@
+# cp terraform.tfvars.example terraform.tfvars   (terraform.tfvars is git-ignored)
+region      = "us-east-1"
+admin_cidrs = ["203.0.113.10/32"] # your public IP: curl -s ifconfig.me
+
+# Prefer: export TF_VAR_tmdb_api_key=...   (keeps the key out of files)
+# tmdb_api_key = ""
+
+# Optional: HTTPS + DNS
+# domain_name         = "netflix.example.com"
+# route53_zone_id     = "Z0123456789ABC"
+# acm_certificate_arn = "arn:aws:acm:us-east-1:111122223333:certificate/..."
+
+# Phase 2 toggles
+# enable_waf             = true
+# enable_cloudtrail      = true
+# db_multi_az            = true
+# db_deletion_protection = true
+# alert_email            = "you@example.com"

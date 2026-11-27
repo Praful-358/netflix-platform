@@ -1,0 +1,45 @@
+# Prometheus (app + cluster metrics), Grafana (dashboards), Alertmanager.
+# AWS-level metrics and logs go to CloudWatch (see Terraform: CloudWatch
+# Observability add-on and alerts.tf) - that is the "clear separation" in the diagram.
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    # Pick up ServiceMonitors / PrometheusRules from any namespace (the app chart ships its own).
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
+      limits: { memory: 1Gi }
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 20Gi
+
+grafana:
+  persistence:
+    enabled: true
+    storageClassName: gp3
+    size: 5Gi
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+  service:
+    type: ClusterIP # kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80
+
+alertmanager:
+  alertmanagerSpec:
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 2Gi

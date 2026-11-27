@@ -1,0 +1,53 @@
+# Defaults. Environment-specific values (ECR URLs, image tags, WAF, cert, host)
+# live in values-prod.yaml, which Jenkins updates on every successful build.
+
+frontend:
+  image:
+    repository: nginxinc/nginx-unprivileged # overridden in values-prod.yaml
+    tag: stable-alpine
+  replicas: 2
+  port: 8080
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 250m, memory: 128Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+
+backend:
+  image:
+    repository: node # overridden in values-prod.yaml
+    tag: 20-alpine
+  replicas: 2
+  port: 3000
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: 500m, memory: 256Mi }
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 8
+    targetCPUUtilizationPercentage: 70
+
+# AWS Secrets Manager -> Kubernetes Secret via External Secrets Operator.
+externalSecrets:
+  enabled: true
+  region: us-east-1
+  secretName: netflix/app # name created by Terraform: "<name>/app"
+
+ingress:
+  enabled: true
+  host: "" # e.g. netflix.example.com ; empty = any host (use the raw ALB DNS name)
+  certificateArn: "" # set for HTTPS
+  wafAclArn: "" # set when Terraform enable_waf = true
+  inboundCidrs: "0.0.0.0/0"
+
+monitoring:
+  enabled: true # ServiceMonitor, PrometheusRule and Grafana dashboard
+
+podDisruptionBudget:
+  enabled: true
+
+nameOverride: ""

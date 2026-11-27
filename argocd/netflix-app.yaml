@@ -1,0 +1,48 @@
+# Apply once after Terraform:  kubectl apply -f argocd/
+# Replace REPO_URL with the Git repository that holds this project.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: netflix
+  namespace: argocd
+spec:
+  description: Netflix platform
+  sourceRepos:
+    - REPO_URL
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: netflix
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - { group: "*", kind: "*" }
+---
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: netflix
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: netflix
+  source:
+    repoURL: REPO_URL
+    targetRevision: main
+    path: helm/netflix
+    helm:
+      valueFiles:
+        - values-prod.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: netflix
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true # drift is reverted: Git is the source of truth
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }
