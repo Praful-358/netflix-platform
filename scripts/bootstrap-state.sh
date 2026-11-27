@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Optional: create an encrypted S3 bucket + DynamoDB lock table for Terraform state.
 set -euo pipefail
-REGION="${AWS_REGION:-us-east-1}"
+REGION="${AWS_REGION:-ap-south-1}"
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
 BUCKET="netflix-tfstate-${ACCOUNT}"
 TABLE="netflix-tf-locks"
 
-if [ "$REGION" = "us-east-1" ]; then
+if [ "$REGION" = "ap-south-1" ]; then
   aws s3api create-bucket --bucket "$BUCKET" --region "$REGION"
 else
   aws s3api create-bucket --bucket "$BUCKET" --region "$REGION" \

@@ -27,7 +27,7 @@ spec:
   project: netflix
   source:
     repoURL: REPO_URL
-    targetRevision: main
+    targetRevision: master
     path: helm/netflix
     helm:
       valueFiles:

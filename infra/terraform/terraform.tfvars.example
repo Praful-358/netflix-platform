@@ -1,5 +1,5 @@
 # cp terraform.tfvars.example terraform.tfvars   (terraform.tfvars is git-ignored)
-region      = "us-east-1"
+region      = "ap-south-1"
 admin_cidrs = ["203.0.113.10/32"] # your public IP: curl -s ifconfig.me
 
 # Prefer: export TF_VAR_tmdb_api_key=...   (keeps the key out of files)
@@ -15,4 +15,4 @@ admin_cidrs = ["203.0.113.10/32"] # your public IP: curl -s ifconfig.me
 # enable_cloudtrail      = true
 # db_multi_az            = true
 # db_deletion_protection = true
-# alert_email            = "you@example.com"
+# alert_email            = "prafulkamble8788@gmail.com"
