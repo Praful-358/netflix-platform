@@ -5,8 +5,8 @@ services:
     ports: ["8080:8080"]
     group_add: ["${DOCKER_GID:-999}"]
     environment:
-      AWS_REGION: ${AWS_REGION:-us-east-1}
-      AWS_DEFAULT_REGION: ${AWS_REGION:-us-east-1}
+      AWS_REGION: ${AWS_REGION:-ap-south-1}
+      AWS_DEFAULT_REGION: ${AWS_REGION:-ap-south-1}
     volumes:
       # Same path on host and in the container so `docker run -v $WORKSPACE:...` works from pipelines.
       - /var/jenkins_home:/var/jenkins_home

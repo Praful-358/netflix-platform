@@ -10,11 +10,11 @@ terraform {
 
   # Recommended: store state remotely. Create the bucket and lock table first
   # (scripts/bootstrap-state.sh), then uncomment.
-  # backend "s3" {
-  #   bucket         = "<your-tfstate-bucket>"
-  #   key            = "netflix/terraform.tfstate"
-  #   region         = "ap-south-1"
-  #   dynamodb_table = "<your-lock-table>"
-  #   encrypt        = true
-  # }
+  backend "s3" {
+    bucket         = "netflix-s3-ap-south"
+    key            = "netflix/terraform.tfstate"
+    region         = "ap-south-1"
+    dynamodb_table = "netflix-dynamo-ap-south"
+    encrypt        = true
+  }
 }

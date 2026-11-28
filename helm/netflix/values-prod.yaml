@@ -2,12 +2,12 @@
 # Jenkins rewrites the two `tag:` lines on every successful build (GitOps).
 frontend:
   image:
-    repository: ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/netflix-frontend
+    repository: 571600864416.dkr.ecr.ap-south-1.amazonaws.com/netflix-frontend
     tag: "bootstrap"
 
 backend:
   image:
-    repository: ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/netflix-backend
+    repository: 571600864416.dkr.ecr.ap-south-1.amazonaws.com/netflix-backend
     tag: "bootstrap"
 
 externalSecrets:
