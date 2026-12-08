@@ -1,6 +1,16 @@
+
 module "eks" {
   source  = "terraform-aws-modules/eks/aws"
   version = "~> 20.24"
+
+  # Explicitly enable EKS resources and security groups.
+  create                        = true
+  putin_khuylo                  = true
+  create_cluster_security_group = true
+  create_node_security_group    = true
+
+  # Use the current AWS IAM identity as the KMS key administrator.
+  kms_key_administrators = [data.aws_caller_identity.current.arn]
 
   cluster_name    = var.name
   cluster_version = var.eks_version
@@ -54,10 +64,12 @@ resource "kubernetes_storage_class_v1" "gp3" {
   metadata {
     name = "gp3"
   }
+
   storage_provisioner    = "ebs.csi.aws.com"
   reclaim_policy         = "Delete"
   volume_binding_mode    = "WaitForFirstConsumer"
   allow_volume_expansion = true
+
   parameters = {
     type      = "gp3"
     encrypted = "true"

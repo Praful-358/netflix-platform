@@ -1,3 +1,4 @@
+
 output "region" {
   value = var.region
 }
@@ -11,7 +12,9 @@ output "kubeconfig_command" {
 }
 
 output "ecr_repository_urls" {
-  value = { for k, r in aws_ecr_repository.app : k => r.repository_url }
+  value = {
+    for k, r in aws_ecr_repository.app : k => r.repository_url
+  }
 }
 
 output "app_secret_name" {
@@ -23,15 +26,24 @@ output "rds_endpoint" {
 }
 
 output "waf_acl_arn" {
-  value = var.enable_waf ? aws_wafv2_web_acl.alb[0].arn : ""
+  value = try(
+    var.enable_waf ? aws_wafv2_web_acl.alb[0].arn : "",
+    ""
+  )
 }
 
 output "jenkins_url" {
-  value = var.enable_jenkins ? "http://${aws_instance.jenkins[0].public_ip}:8080" : ""
+  value = try(
+    var.enable_jenkins ? "http://${aws_instance.jenkins[0].public_ip}:8080" : "",
+    ""
+  )
 }
 
 output "sonarqube_url" {
-  value = var.enable_jenkins ? "http://${aws_instance.jenkins[0].public_ip}:9000" : ""
+  value = try(
+    var.enable_jenkins ? "http://${aws_instance.jenkins[0].public_ip}:9000" : "",
+    ""
+  )
 }
 
 output "grafana_admin_password" {

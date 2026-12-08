@@ -15,3 +15,11 @@ terraform.tfvars
 crash.log
 tfplan
 reports/
+
+
+# Terraform sensitive/local files
+*.tfplan
+*.plan
+terraform-state-*.json
+*.tfstate.backup
+*.backup

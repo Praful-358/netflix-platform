@@ -1,3 +1,4 @@
+
 # Cluster add-ons installed by Terraform. The application itself is delivered
 # by Argo CD (GitOps) - see ../../argocd.
 
@@ -115,13 +116,15 @@ resource "helm_release" "kube_prometheus_stack" {
     name  = "grafana.adminPassword"
     value = random_password.grafana.result
   }
+
   depends_on = [kubernetes_storage_class_v1.gp3, module.eks]
 }
 
 # Container Insights + Fluent Bit logs -> CloudWatch.
 resource "aws_eks_addon" "cloudwatch_observability" {
-  cluster_name = module.eks.cluster_name
-  addon_name   = "amazon-cloudwatch-observability"
+  cluster_name  = module.eks.cluster_name
+  addon_name    = "amazon-cloudwatch-observability"
+  addon_version = "v8.0.1-eksbuild.1"
 
   pod_identity_association {
     role_arn        = module.cloudwatch_observability_identity.iam_role_arn

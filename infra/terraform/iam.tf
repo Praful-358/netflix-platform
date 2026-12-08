@@ -1,3 +1,4 @@
+
 # EKS Pod Identity roles (least privilege, one per controller).
 # Community module wraps the trust policy + the AWS-published policies.
 
@@ -21,8 +22,8 @@ module "external_secrets_identity" {
   source  = "terraform-aws-modules/eks-pod-identity/aws"
   version = "~> 1.4"
 
-  name                              = "${var.name}-external-secrets"
-  attach_external_secrets_policy    = true
+  name                                  = "${var.name}-external-secrets"
+  attach_external_secrets_policy        = true
   external_secrets_secrets_manager_arns = [aws_secretsmanager_secret.app.arn]
   external_secrets_ssm_parameter_arns   = []
   external_secrets_kms_key_arns         = []
@@ -54,18 +55,29 @@ module "external_dns_identity" {
   }
 }
 
+# The CloudWatch add-on manages its own Pod Identity association.
+# Keep this module responsible only for creating the IAM role and policy.
 module "cloudwatch_observability_identity" {
   source  = "terraform-aws-modules/eks-pod-identity/aws"
   version = "~> 1.4"
 
-  name                                = "${var.name}-cloudwatch-agent"
+  name                                       = "${var.name}-cloudwatch-agent"
   attach_aws_cloudwatch_observability_policy = true
+}
+
+# EBS CSI Driver - dedicated Pod Identity
+module "ebs_csi_identity" {
+  source  = "terraform-aws-modules/eks-pod-identity/aws"
+  version = "~> 1.4"
+
+  name                      = "${var.name}-ebs-csi"
+  attach_aws_ebs_csi_policy = true
 
   associations = {
     this = {
       cluster_name    = module.eks.cluster_name
-      namespace       = "amazon-cloudwatch"
-      service_account = "cloudwatch-agent"
+      namespace       = "kube-system"
+      service_account = "ebs-csi-controller-sa"
     }
   }
 }

@@ -1,3 +1,4 @@
+
 variable "region" {
   type    = string
   default = "ap-south-1"
@@ -22,7 +23,7 @@ variable "admin_cidrs" {
 # ---- EKS --------------------------------------------------------------------
 variable "eks_version" {
   type    = string
-  default = "1.30"
+  default = "1.33"
 }
 
 variable "node_instance_types" {
@@ -64,7 +65,7 @@ variable "db_multi_az" {
 
 variable "db_deletion_protection" {
   type    = bool
-  default = false
+  default = true
 }
 
 # ---- Secrets ----------------------------------------------------------------
