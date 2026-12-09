@@ -1,11 +1,13 @@
+
 resource "random_password" "db" {
   length  = 32
   special = false
 }
 
+# RDS Security Group
 resource "aws_security_group" "rds" {
   name_prefix = "${var.name}-rds-"
-  description = "PostgreSQL from EKS nodes only"
+  description = "PostgreSQL access from EKS worker nodes only"
   vpc_id      = module.vpc.vpc_id
 
   ingress {
@@ -21,13 +23,15 @@ resource "aws_security_group" "rds" {
   }
 }
 
+# PostgreSQL Parameter Group
 resource "aws_db_parameter_group" "postgres" {
   name_prefix = "${var.name}-pg16-"
   family      = "postgres16"
 
   parameter {
-    name  = "rds.force_ssl"
-    value = "1"
+    name         = "rds.force_ssl"
+    value        = "1"
+    apply_method = "immediate"
   }
 
   lifecycle {
@@ -35,6 +39,7 @@ resource "aws_db_parameter_group" "postgres" {
   }
 }
 
+# RDS PostgreSQL Instance
 resource "aws_db_instance" "postgres" {
   identifier = "${var.name}-db"
 
@@ -52,17 +57,26 @@ resource "aws_db_instance" "postgres" {
   password = random_password.db.result
   port     = 5432
 
+  # Network configuration
   multi_az               = var.db_multi_az
   db_subnet_group_name   = module.vpc.database_subnet_group_name
   vpc_security_group_ids = [aws_security_group.rds.id]
   publicly_accessible    = false
   parameter_group_name   = aws_db_parameter_group.postgres.name
 
-  backup_retention_period         = 7
-  deletion_protection             = var.db_deletion_protection
-  skip_final_snapshot             = !var.db_deletion_protection
-  final_snapshot_identifier       = var.db_deletion_protection ? "${var.name}-db-final" : null
-  enabled_cloudwatch_logs_exports = ["postgresql", "upgrade"]
-  auto_minor_version_upgrade      = true
-  apply_immediately               = true
+  # Backup and deletion protection
+  backup_retention_period = 7
+  deletion_protection     = true
+  skip_final_snapshot     = false
+
+  final_snapshot_identifier = "${var.name}-db-final-20261209"
+
+  # Monitoring and maintenance
+  enabled_cloudwatch_logs_exports = [
+    "postgresql",
+    "upgrade"
+  ]
+
+  auto_minor_version_upgrade = true
+  apply_immediately          = true
 }

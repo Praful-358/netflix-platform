@@ -1,10 +1,3 @@
-// CI half of the platform: test -> SAST -> dependency + filesystem scan -> build ->
-// image scan -> push to ECR -> bump the image tag in Git. Argo CD does the deploy.
-//
-// One-time Jenkins setup (see docs/jenkins-setup.md):
-//   Credentials:  sonar-token (secret text), gitops-git (username + token),
-//                 nvd-api-key (secret text, optional but makes dependency-check fast)
-//   Jenkins runs on EC2 with an instance role that can push to ECR, so no AWS keys are stored.
 
 pipeline {
   agent any
@@ -14,185 +7,403 @@ pipeline {
     timeout(time: 45, unit: 'MINUTES')
     disableConcurrentBuilds()
     buildDiscarder(logRotator(numToKeepStr: '20'))
+    skipDefaultCheckout(false)
   }
 
   environment {
-    AWS_REGION      = 'ap-south-1'              // must match terraform var.region
-    NAME            = 'netflix'                // must match terraform var.name
-    SONAR_HOST_URL  = 'http://sonarqube:9000'
-    SONAR_NETWORK   = 'ci_default'             // docker compose network of /opt/ci
-    GITOPS_REPO     = 'https://github.com/Praful-358/netflix-platform.git'               // https URL of this repository (no credentials)
-    GITOPS_BRANCH   = 'master'
-    NODE_IMAGE      = 'node:20-alpine'
+    AWS_REGION       = 'ap-south-1'
+    NAME             = 'netflix'
+    SONAR_HOST_URL   = 'http://sonarqube:9000'
+    SONAR_NETWORK    = 'ci_default'
+    GITOPS_REPO      = 'https://github.com/Praful-358/netflix-gitops.git'
+    GITOPS_BRANCH    = 'master'
+    NODE_IMAGE       = 'node:20-alpine'
+    TRIVY_IMAGE      = 'aquasec/trivy:latest'
+    OWASP_IMAGE      = 'owasp/dependency-check:latest'
   }
 
   stages {
+
+    // 1. PREPARE
+
     stage('Prepare') {
       steps {
         script {
-          // Break the loop: the GitOps commit below must not trigger another build.
-          def msg = sh(script: 'git log -1 --pretty=%B', returnStdout: true).trim()
+          def msg = sh(
+            script: 'git log -1 --pretty=%B',
+            returnStdout: true
+          ).trim()
+
           if (msg.contains('[skip ci]')) {
             env.SKIP_BUILD = 'true'
             currentBuild.result = 'NOT_BUILT'
-            echo 'Skipping: this is a GitOps commit'
-            return
+            echo 'Skipping build for a [skip ci] commit.'
+          } else {
+            env.SKIP_BUILD = 'false'
+
+            sh '''
+              set -eu
+
+              test -f backend/Dockerfile
+              test -f frontend/Dockerfile
+              test -f backend/package.json
+              test -f frontend/package.json
+              test -f backend/package-lock.json
+              test -f frontend/yarn.lock
+              test -d backend/test
+              test -d frontend/src
+
+              echo "Application structure validated."
+            '''
+
+            env.IMAGE_TAG = sh(
+              script: 'git rev-parse --short=12 HEAD',
+              returnStdout: true
+            ).trim()
+
+            def account = sh(
+              script: 'aws sts get-caller-identity --query Account --output text',
+              returnStdout: true
+            ).trim()
+
+            env.REGISTRY =
+              "${account}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+
+            echo "Image tag: ${env.IMAGE_TAG}"
+            echo "ECR Registry: ${env.REGISTRY}"
           }
-          env.IMAGE_TAG = sh(script: 'git rev-parse --short=12 HEAD', returnStdout: true).trim()
-          def account = sh(script: 'aws sts get-caller-identity --query Account --output text', returnStdout: true).trim()
-          env.REGISTRY = "${account}.dkr.ecr.${AWS_REGION}.amazonaws.com"
-          echo "Building ${env.IMAGE_TAG} -> ${env.REGISTRY}"
         }
       }
     }
+
+    // 2. CI/CD
 
     stage('CI/CD') {
-      when { expression { env.SKIP_BUILD != 'true' } }
+      when {
+        expression { env.SKIP_BUILD != 'true' }
+      }
+
       stages {
 
-    stage('Test') {
-      parallel {
-        stage('Backend tests') {
-          steps {
-            sh '''
-              docker run --rm -v "$WORKSPACE/backend:/app" -w /app $NODE_IMAGE \
-                sh -c "npm ci && npm test"
-            '''
+        // 3. APPLICATION TESTING
+
+        stage('Test') {
+          parallel {
+
+            stage('Backend tests') {
+              steps {
+                sh '''
+                  set -eu
+
+                  docker run --rm \
+                    -v "$WORKSPACE/backend:/app" \
+                    -w /app \
+                    "$NODE_IMAGE" \
+                    sh -c "npm ci && npm test"
+                '''
+              }
+            }
+
+            stage('Frontend build') {
+              steps {
+                sh '''
+                  set -eu
+
+                  docker run --rm \
+                    -v "$WORKSPACE/frontend:/app" \
+                    -w /app \
+                    "$NODE_IMAGE" \
+                    sh -c "
+                      corepack enable &&
+                      corepack prepare yarn@1.22.22 --activate &&
+                      yarn install --frozen-lockfile &&
+                      yarn build
+                    "
+                '''
+              }
+            }
           }
         }
-        stage('Frontend type-check') {
-          steps {
-            sh '''
-              docker run --rm -v "$WORKSPACE/frontend:/app" -w /app $NODE_IMAGE \
-                sh -c "yarn install --frozen-lockfile && npx tsc --noEmit"
-            '''
-          }
-        }
-      }
-    }
 
-    stage('SonarQube analysis + quality gate') {
-      steps {
-        withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
-          // qualitygate.wait makes the build FAIL when the gate fails.
-          sh '''
-            docker run --rm --network "$SONAR_NETWORK" \
-              -e SONAR_HOST_URL="$SONAR_HOST_URL" -e SONAR_TOKEN="$SONAR_TOKEN" \
-              -v "$WORKSPACE:/usr/src" \
-              sonarsource/sonar-scanner-cli \
-              -Dsonar.projectKey=netflix -Dsonar.projectName=netflix \
-              -Dsonar.sources=frontend/src,backend/src -Dsonar.tests=backend/test \
-              -Dsonar.exclusions=**/node_modules/**,**/dist/** \
-              -Dsonar.qualitygate.wait=true -Dsonar.qualitygate.timeout=300
-          '''
-        }
-      }
-    }
+        // 4. SONARQUBE ANALYSIS
 
-    stage('Dependency & filesystem scans') {
-      parallel {
-        stage('OWASP Dependency-Check') {
+        stage('SonarQube Analysis and Quality Gate') {
           steps {
-            withCredentials([string(credentialsId: 'nvd-api-key', variable: 'NVD_KEY')]) {
+            withCredentials([
+              string(
+                credentialsId: 'sonar-token',
+                variable: 'SONAR_TOKEN'
+              )
+            ]) {
               sh '''
-                mkdir -p reports
+                set -eu
+
                 docker run --rm \
-                  -v "$WORKSPACE:/src" -v odc-data:/usr/share/dependency-check/data \
-                  owasp/dependency-check:latest \
-                  --scan /src/frontend --scan /src/backend \
-                  --exclude "**/node_modules/**" \
-                  --nvdApiKey "$NVD_KEY" \
-                  --format HTML --format XML --out /src/reports \
-                  --failOnCVSS 9
+                  --network "$SONAR_NETWORK" \
+                  -e SONAR_HOST_URL="$SONAR_HOST_URL" \
+                  -e SONAR_TOKEN="$SONAR_TOKEN" \
+                  -v "$WORKSPACE:/usr/src" \
+                  sonarsource/sonar-scanner-cli \
+                  -Dsonar.projectKey=netflix \
+                  -Dsonar.projectName=netflix \
+                  -Dsonar.sources=frontend/src,backend/src \
+                  -Dsonar.tests=backend/test \
+                  -Dsonar.exclusions=**/node_modules/**,**/dist/** \
+                  -Dsonar.qualitygate.wait=true \
+                  -Dsonar.qualitygate.timeout=300
               '''
             }
           }
         }
-        stage('Trivy filesystem scan') {
+
+        // 5. SECURITY SCANS
+
+        stage('Security Scans') {
+          parallel {
+
+            stage('OWASP Dependency-Check') {
+              steps {
+                withCredentials([
+                  string(
+                    credentialsId: 'nvd-api-key',
+                    variable: 'NVD_KEY'
+                  )
+                ]) {
+                  sh '''
+                    set -eu
+
+                    mkdir -p reports
+
+                    docker run --rm \
+                      -v "$WORKSPACE:/src" \
+                      -v odc-data:/usr/share/dependency-check/data \
+                      "$OWASP_IMAGE" \
+                      --scan /src/frontend \
+                      --scan /src/backend \
+                      --exclude "**/node_modules/**" \
+                      --nvdApiKey "$NVD_KEY" \
+                      --format HTML \
+                      --format XML \
+                      --out /src/reports \
+                      --failOnCVSS 9
+                  '''
+                }
+              }
+            }
+
+            stage('Trivy Filesystem Scan') {
+              steps {
+                sh '''
+                  set -eu
+
+                  docker run --rm \
+                    -v "$WORKSPACE:/src" \
+                    -v trivy-cache:/root/.cache/ \
+                    "$TRIVY_IMAGE" fs /src \
+                    --scanners vuln,secret,misconfig \
+                    --severity HIGH,CRITICAL \
+                    --ignore-unfixed \
+                    --exit-code 1 \
+                    --skip-dirs /src/frontend/node_modules \
+                    --skip-dirs /src/backend/node_modules \
+                    --skip-dirs /src/.git
+                '''
+              }
+            }
+          }
+        }
+
+        // 6. BUILD DOCKER IMAGES
+
+        stage('Build Docker Images') {
           steps {
             sh '''
-              docker run --rm -v "$WORKSPACE:/src" -v trivy-cache:/root/.cache/ \
-                aquasec/trivy:latest fs /src \
-                --scanners vuln,secret,misconfig \
-                --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
-                --skip-dirs /src/frontend/node_modules --skip-dirs /src/backend/node_modules
+              set -eu
+
+              docker build \
+                -t "$REGISTRY/$NAME-backend:$IMAGE_TAG" \
+                backend
+
+              docker build \
+                -t "$REGISTRY/$NAME-frontend:$IMAGE_TAG" \
+                frontend
+
+              echo "Docker images built successfully."
             '''
+          }
+        }
+
+        // 7. TRIVY IMAGE SCAN
+
+        stage('Trivy Image Scan') {
+          steps {
+            sh '''
+              set -eu
+
+              for svc in backend frontend; do
+
+                docker run --rm \
+                  -v /var/run/docker.sock:/var/run/docker.sock \
+                  -v trivy-cache:/root/.cache/ \
+                  "$TRIVY_IMAGE" image \
+                  "$REGISTRY/$NAME-$svc:$IMAGE_TAG" \
+                  --severity CRITICAL \
+                  --ignore-unfixed \
+                  --exit-code 1
+
+              done
+
+              echo "Container image scans completed."
+            '''
+          }
+        }
+
+        // 8. PUSH IMAGES TO ECR
+
+        stage('Push Images to ECR') {
+          when {
+            branch 'master'
+          }
+
+          steps {
+            sh '''
+              set -eu
+
+              aws ecr get-login-password \
+                --region "$AWS_REGION" \
+                | docker login \
+                    --username AWS \
+                    --password-stdin "$REGISTRY"
+
+              for svc in backend frontend; do
+
+                if aws ecr describe-images \
+                  --repository-name "$NAME-$svc" \
+                  --image-ids imageTag="$IMAGE_TAG" \
+                  >/dev/null 2>&1; then
+
+                  echo "$svc:$IMAGE_TAG already exists in ECR"
+
+                else
+                  docker push "$REGISTRY/$NAME-$svc:$IMAGE_TAG"
+                fi
+
+              done
+
+              echo "Images pushed to ECR successfully."
+            '''
+          }
+        }
+
+        // 9. UPDATE GITOPS REPOSITORY
+
+        stage('Update GitOps Manifest') {
+          when {
+            branch 'master'
+          }
+
+          steps {
+            withCredentials([
+              usernamePassword(
+                credentialsId: 'gitops-git',
+                usernameVariable: 'GIT_USER',
+                passwordVariable: 'GIT_TOKEN'
+              )
+            ]) {
+              sh '''
+                set +x
+                set -eu
+
+                rm -rf gitops
+
+                ASKPASS="$(mktemp)"
+
+                trap 'rm -f "$ASKPASS"' EXIT
+
+                cat > "$ASKPASS" <<'EOF'
+#!/bin/sh
+case "$1" in
+  *Username*) printf '%s\\n' "$GIT_USER" ;;
+  *Password*) printf '%s\\n' "$GIT_TOKEN" ;;
+  *) printf '\\n' ;;
+esac
+EOF
+
+                chmod 700 "$ASKPASS"
+
+                export GIT_ASKPASS="$ASKPASS"
+                export GIT_TERMINAL_PROMPT=0
+
+                git clone \
+                  --depth 1 \
+                  --branch "$GITOPS_BRANCH" \
+                  "$GITOPS_REPO" \
+                  gitops
+
+                cd gitops
+
+                VALUES_FILE="charts/netflix-app/values-prod.yaml"
+
+                test -f "$VALUES_FILE"
+
+                docker run --rm \
+                  -v "$PWD:/workdir" \
+                  -w /workdir \
+                  mikefarah/yq:4 -i \
+                  ".frontend.image.tag = \\"$IMAGE_TAG\\" |
+                   .backend.image.tag = \\"$IMAGE_TAG\\"" \
+                  "$VALUES_FILE"
+
+                git config user.name "jenkins"
+                git config user.email "jenkins@localhost"
+
+                git add "$VALUES_FILE"
+
+                if git diff --cached --quiet; then
+                  echo "No GitOps manifest changes."
+                  exit 0
+                fi
+
+                git commit -m "ci: deploy $IMAGE_TAG [skip ci]"
+
+                git push origin "$GITOPS_BRANCH"
+
+                echo "GitOps repository updated successfully."
+              '''
+            }
           }
         }
       }
     }
-
-    stage('Build images') {
-      steps {
-        sh '''
-          docker build -t $REGISTRY/$NAME-backend:$IMAGE_TAG  backend
-          docker build -t $REGISTRY/$NAME-frontend:$IMAGE_TAG frontend
-        '''
-      }
-    }
-
-    stage('Trivy image scan') {
-      steps {
-        // Scan BEFORE pushing so a vulnerable image never reaches ECR.
-        sh '''
-          for svc in backend frontend; do
-            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/ \
-              aquasec/trivy:latest image "$REGISTRY/$NAME-$svc:$IMAGE_TAG" \
-              --severity CRITICAL --ignore-unfixed --exit-code 1
-          done
-        '''
-      }
-    }
-
-    stage('Push to ECR') {
-      when { branch 'master' }
-      steps {
-        sh '''
-          aws ecr get-login-password --region $AWS_REGION \
-            | docker login --username AWS --password-stdin $REGISTRY
-          for svc in backend frontend; do
-            # Tags are immutable: skip if a re-run already pushed this commit.
-            if aws ecr describe-images --repository-name $NAME-$svc --image-ids imageTag=$IMAGE_TAG >/dev/null 2>&1; then
-              echo "$svc:$IMAGE_TAG already in ECR"
-            else
-              docker push $REGISTRY/$NAME-$svc:$IMAGE_TAG
-            fi
-          done
-        '''
-      }
-    }
-
-    stage('Update GitOps manifest') {
-      when { branch 'master' }
-      steps {
-        withCredentials([usernamePassword(credentialsId: 'gitops-git', usernameVariable: 'GIT_USER', passwordVariable: 'GIT_TOKEN')]) {
-          sh '''
-            rm -rf gitops && git clone --depth 1 --branch "$GITOPS_BRANCH" \
-              "$(echo "$GITOPS_REPO" | sed "s#https://#https://$GIT_USER:$GIT_TOKEN@#")" gitops
-            cd gitops
-            docker run --rm -v "$PWD:/workdir" mikefarah/yq:4 -i \
-              ".frontend.image.tag = \\"$IMAGE_TAG\\" | .backend.image.tag = \\"$IMAGE_TAG\\"" \
-              helm/netflix/values-prod.yaml
-            git config user.name  "jenkins"
-            git config user.email "jenkins@localhost"
-            git add helm/netflix/values-prod.yaml
-            git diff --cached --quiet && { echo "No change"; exit 0; }
-            git commit -m "ci: deploy $IMAGE_TAG [skip ci]"
-            git push origin "$GITOPS_BRANCH"
-          '''
-        }
-      }
-    }
-      }
-    }
   }
+
+  // 10. POST BUILD ACTIONS
 
   post {
     always {
-      archiveArtifacts artifacts: 'reports/**', allowEmptyArchive: true
+      archiveArtifacts(
+        artifacts: 'reports/**',
+        allowEmptyArchive: true
+      )
+
       sh 'docker image prune -f || true'
-      cleanWs(deleteDirs: true, notFailBuild: true)
+
+      cleanWs(
+        deleteDirs: true,
+        notFailBuild: true
+      )
     }
-    failure { echo "Pipeline failed: ${env.BUILD_URL}" }
+
+    success {
+      echo 'Netflix DevSecOps pipeline completed successfully.'
+    }
+
+    failure {
+      echo "Pipeline failed: ${env.BUILD_URL}"
+    }
+
+    aborted {
+      echo 'Pipeline was aborted.'
+    }
   }
 }

@@ -1,25 +1,41 @@
+
+# Node.js
 node_modules/
 dist/
 .env
 .env.*
 !.env.example
 *.log
+
+# OS files
 .DS_Store
+Thumbs.db
 
 # Terraform
 .terraform/
 *.tfstate
 *.tfstate.*
+*.tfstate.backup
+*.tfplan
+*.plan
+*.backup
 terraform.tfvars
 *.auto.tfvars
 crash.log
 tfplan
-reports/
-
 
 # Terraform sensitive/local files
-*.tfplan
-*.plan
 terraform-state-*.json
-*.tfstate.backup
-*.backup
+infra/terraform/destroy-plan.txt
+
+# Reports and scan results
+reports/
+
+# Local GitOps clone
+gitops-check/
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
