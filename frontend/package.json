@@ -1,3 +1,4 @@
+
 {
   "name": "netflix-clone-using-react-typescript-mui",
   "version": "0.1.1",
@@ -18,12 +19,17 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-redux": "^8.0.2",
-    "react-router-dom": "^6.9.0",
+    "react-router-dom": "7.18.3",
     "react-slick": "^0.29.0",
     "slick-carousel": "^1.8.1",
     "video.js": "^8.3.0",
     "videojs-youtube": "^3.0.1",
     "vite-tsconfig-paths": "^3.5.2"
+  },
+  "resolutions": {
+    "@xmldom/xmldom": "0.8.15",
+    "brace-expansion": "1.1.19",
+    "minimatch": "3.1.3"
   },
   "devDependencies": {
     "@types/react": "^18.0.24",
