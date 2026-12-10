@@ -1,6 +1,7 @@
-# Jenkins + SonarQube on one EC2 instance (docker compose). Jenkins only builds,
-# scans and pushes images; deployment is pulled by Argo CD, so Jenkins has no
-# cluster credentials at all.
+
+# Jenkins + SonarQube on one EC2 instance using Docker Compose.
+# Jenkins builds, scans and pushes images to ECR.
+# Argo CD handles Kubernetes deployment.
 
 data "aws_ssm_parameter" "al2023" {
   name = "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64"
@@ -9,7 +10,7 @@ data "aws_ssm_parameter" "al2023" {
 resource "aws_security_group" "jenkins" {
   count       = var.enable_jenkins ? 1 : 0
   name_prefix = "${var.name}-jenkins-"
-  description = "Jenkins (8080) and SonarQube (9000) from admin CIDRs"
+  description = "Jenkins and SonarQube access from admin CIDRs"
   vpc_id      = module.vpc.vpc_id
 
   ingress {
@@ -19,6 +20,7 @@ resource "aws_security_group" "jenkins" {
     protocol    = "tcp"
     cidr_blocks = var.admin_cidrs
   }
+
   ingress {
     description = "SonarQube UI"
     from_port   = 9000
@@ -26,6 +28,7 @@ resource "aws_security_group" "jenkins" {
     protocol    = "tcp"
     cidr_blocks = var.admin_cidrs
   }
+
   egress {
     from_port   = 0
     to_port     = 0
@@ -38,6 +41,7 @@ resource "aws_security_group" "jenkins" {
   }
 }
 
+# Jenkins EC2 IAM role
 resource "aws_iam_role" "jenkins" {
   count = var.enable_jenkins ? 1 : 0
   name  = "${var.name}-jenkins"
@@ -52,14 +56,14 @@ resource "aws_iam_role" "jenkins" {
   })
 }
 
-# Push images to ECR only (no admin rights).
+# ECR access for Docker image push
 resource "aws_iam_role_policy_attachment" "jenkins_ecr" {
   count      = var.enable_jenkins ? 1 : 0
   role       = aws_iam_role.jenkins[0].name
   policy_arn = "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPowerUser"
 }
 
-# Shell access via SSM Session Manager instead of an open SSH port.
+# SSM Session Manager access
 resource "aws_iam_role_policy_attachment" "jenkins_ssm" {
   count      = var.enable_jenkins ? 1 : 0
   role       = aws_iam_role.jenkins[0].name
@@ -72,6 +76,7 @@ resource "aws_iam_instance_profile" "jenkins" {
   role  = aws_iam_role.jenkins[0].name
 }
 
+# Jenkins and SonarQube EC2 instance
 resource "aws_instance" "jenkins" {
   count = var.enable_jenkins ? 1 : 0
 
@@ -80,17 +85,19 @@ resource "aws_instance" "jenkins" {
   subnet_id              = module.vpc.public_subnets[0]
   vpc_security_group_ids = [aws_security_group.jenkins[0].id]
   iam_instance_profile   = aws_iam_instance_profile.jenkins[0].name
-  monitoring             = true
+
+  # Disable detailed CloudWatch monitoring to reduce costs.
+  monitoring = false
 
   associate_public_ip_address = true
 
   metadata_options {
     http_tokens                 = "required"
-    http_put_response_hop_limit = 2 # containers must reach the instance role
+    http_put_response_hop_limit = 2
   }
 
   root_block_device {
-    volume_size = 50
+    volume_size = 30
     volume_type = "gp3"
     encrypted   = true
   }
@@ -100,7 +107,10 @@ resource "aws_instance" "jenkins" {
     jenkins_dockerfile = file("${path.module}/../../jenkins/Dockerfile")
     region             = var.region
   })
+
   user_data_replace_on_change = true
 
-  tags = { Name = "${var.name}-jenkins" }
+  tags = {
+    Name = "${var.name}-jenkins"
+  }
 }
