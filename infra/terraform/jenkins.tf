@@ -113,4 +113,9 @@ resource "aws_instance" "jenkins" {
   tags = {
     Name = "${var.name}-jenkins"
   }
+
+  # Prevent replacement when AWS publishes a newer AMI.
+  lifecycle {
+    ignore_changes = [ami]
+  }
 }
