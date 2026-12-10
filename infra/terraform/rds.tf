@@ -1,4 +1,5 @@
 
+# Generate a temporary database password.
 resource "random_password" "db" {
   length  = 32
   special = false
@@ -31,7 +32,7 @@ resource "aws_db_parameter_group" "postgres" {
   parameter {
     name         = "rds.force_ssl"
     value        = "1"
-    apply_method = "immediate"
+    apply_method = "pending-reboot"
   }
 
   lifecycle {
@@ -39,7 +40,7 @@ resource "aws_db_parameter_group" "postgres" {
   }
 }
 
-# RDS PostgreSQL Instance
+# Temporary PostgreSQL Database
 resource "aws_db_instance" "postgres" {
   identifier = "${var.name}-db"
 
@@ -47,35 +48,31 @@ resource "aws_db_instance" "postgres" {
   engine_version = "16"
   instance_class = var.db_instance_class
 
-  allocated_storage     = var.db_allocated_storage
-  max_allocated_storage = var.db_allocated_storage * 5
-  storage_type          = "gp3"
-  storage_encrypted     = true
+  allocated_storage = var.db_allocated_storage
+  storage_type      = "gp3"
+  storage_encrypted = true
 
   db_name  = "netflix"
   username = "netflix"
   password = random_password.db.result
   port     = 5432
 
-  # Network configuration
+  # Private database networking
   multi_az               = var.db_multi_az
   db_subnet_group_name   = module.vpc.database_subnet_group_name
   vpc_security_group_ids = [aws_security_group.rds.id]
   publicly_accessible    = false
   parameter_group_name   = aws_db_parameter_group.postgres.name
 
-  # Backup and deletion protection
-  backup_retention_period = 7
-  deletion_protection     = true
-  skip_final_snapshot     = false
+  # Temporary demo database: no automated backups.
+  backup_retention_period = 0
 
-  final_snapshot_identifier = "${var.name}-db-final-20261209"
+  # Allow deletion after project completion.
+  deletion_protection = var.db_deletion_protection
+  skip_final_snapshot = true
 
-  # Monitoring and maintenance
-  enabled_cloudwatch_logs_exports = [
-    "postgresql",
-    "upgrade"
-  ]
+  # Disable optional CloudWatch database log exports.
+  enabled_cloudwatch_logs_exports = []
 
   auto_minor_version_upgrade = true
   apply_immediately          = true

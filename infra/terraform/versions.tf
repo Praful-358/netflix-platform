@@ -1,20 +1,34 @@
+
 terraform {
-  required_version = ">= 1.6.0"
+  required_version = ">= 1.10.0"
 
   required_providers {
-    aws        = { source = "hashicorp/aws", version = "~> 5.95" }
-    kubernetes = { source = "hashicorp/kubernetes", version = "~> 2.31" }
-    helm       = { source = "hashicorp/helm", version = "~> 2.14" }
-    random     = { source = "hashicorp/random", version = "~> 3.6" }
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 5.95"
+    }
+
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 2.31"
+    }
+
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 2.14"
+    }
+
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
   }
 
-  # Recommended: store state remotely. Create the bucket and lock table first
-  # (scripts/bootstrap-state.sh), then uncomment.
   backend "s3" {
-    bucket         = "netflix-s3-ap-south"
-    key            = "netflix/terraform.tfstate"
-    region         = "ap-south-1"
-    dynamodb_table = "netflix-dynamo-ap-south"
-    encrypt        = true
+    bucket       = "netflix-s3-ap-south"
+    key          = "netflix/terraform.tfstate"
+    region       = "ap-south-1"
+    encrypt      = true
+    use_lockfile = true
   }
 }

@@ -7,7 +7,7 @@ resource "aws_ecr_repository" "app" {
 
   name                 = "${var.name}-${each.key}"
   image_tag_mutability = "IMMUTABLE" # tags are git SHAs; they must never be overwritten
-  force_delete         = true
+  force_delete         = false
 
   image_scanning_configuration {
     scan_on_push = true
