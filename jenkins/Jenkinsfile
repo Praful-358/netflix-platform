@@ -1,4 +1,4 @@
-
+﻿
 pipeline {
     agent any
 
@@ -124,7 +124,8 @@ pipeline {
                       --exit-code 1 \
                       --skip-dirs /src/frontend/node_modules \
                       --skip-dirs /src/backend/node_modules \
-                      --skip-dirs /src/.git
+                      --skip-dirs /src/.git \
+                      --skip-dirs /src/infra/terraform/.terraform
                 '''
             }
         }
@@ -256,4 +257,3 @@ EOF
         }
     }
 }
-

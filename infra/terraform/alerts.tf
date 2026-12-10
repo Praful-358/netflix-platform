@@ -1,7 +1,10 @@
+
 # Phase 2 (optional): SNS topic + CloudWatch alarms for AWS-side health.
 # Application and Kubernetes alerts are handled by Prometheus/Alertmanager.
+
 resource "aws_sns_topic" "alerts" {
-  name = "${var.name}-alerts"
+  name              = "${var.name}-alerts"
+  kms_master_key_id = "alias/aws/sns"
 }
 
 resource "aws_sns_topic_subscription" "email" {
