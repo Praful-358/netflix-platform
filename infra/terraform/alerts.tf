@@ -2,9 +2,25 @@
 # Phase 2 (optional): SNS topic + CloudWatch alarms for AWS-side health.
 # Application and Kubernetes alerts are handled by Prometheus/Alertmanager.
 
+# Customer-managed KMS key for SNS topic encryption
+resource "aws_kms_key" "sns" {
+  description             = "Customer-managed KMS key for Netflix SNS alerts"
+  enable_key_rotation     = true
+  deletion_window_in_days = 7
+
+  tags = {
+    Name = "${var.name}-sns-key"
+  }
+}
+
+resource "aws_kms_alias" "sns" {
+  name          = "alias/${var.name}-sns"
+  target_key_id = aws_kms_key.sns.key_id
+}
+
 resource "aws_sns_topic" "alerts" {
   name              = "${var.name}-alerts"
-  kms_master_key_id = "alias/aws/sns"
+  kms_master_key_id = aws_kms_key.sns.arn
 }
 
 resource "aws_sns_topic_subscription" "email" {
