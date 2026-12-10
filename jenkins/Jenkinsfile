@@ -1,4 +1,4 @@
-
+﻿
 pipeline {
     agent any
 
@@ -204,7 +204,7 @@ EOF
 
                         cd gitops
 
-                        VALUES_FILE="charts/netflix-app/values-prod.yaml"
+                        VALUES_FILE="charts/netflix-app/values.yaml"
 
                         docker run --rm \
                           -v "$PWD:/workdir" \
@@ -256,3 +256,4 @@ EOF
         }
     }
 }
+
