@@ -1,4 +1,4 @@
-
+﻿
 pipeline {
     agent any
 
@@ -120,6 +120,7 @@ pipeline {
                       "$TRIVY_IMAGE" fs /src \
                       --scanners vuln,secret,misconfig \
                       --tf-exclude-downloaded-modules \
+                      --ignorefile /src/.trivyignore \
                       --severity HIGH,CRITICAL \
                       --ignore-unfixed \
                       --exit-code 1 \

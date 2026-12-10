@@ -1,0 +1,3 @@
+# Temporary demo exception: Jenkins requires outbound connectivity.
+# Review and replace with controlled egress before production.
+AWS-0104
