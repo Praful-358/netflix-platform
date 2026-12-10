@@ -1,4 +1,3 @@
-
 # Node.js
 node_modules/
 dist/
@@ -17,8 +16,11 @@ Thumbs.db
 *.tfstate.*
 *.tfstate.backup
 *.tfplan
+*.tfplan.backup
 *.plan
 *.backup
+*.disabled
+*.stage1-backup
 terraform.tfvars
 *.auto.tfvars
 crash.log
@@ -28,11 +30,23 @@ tfplan
 terraform-state-*.json
 infra/terraform/destroy-plan.txt
 
-# Reports and scan results
-reports/
+# AWS diagnostic and temporary files
+infra/terraform/ddb-key.json
+infra/terraform/diagnostic-item.json
+infra/terraform/diagnostic-key.json
+infra/terraform/plan-check.txt
+infra/terraform/plan-full.txt
+
+# Local Kubernetes secret configuration
+infra/terraform/secretstore.yaml
+infra/terraform/netflix-external-secret.yaml
 
 # Local GitOps clone
 gitops-check/
+infra/terraform/netflix-gitops/
+
+# Reports and scan results
+reports/
 
 # IDE and editor files
 .vscode/
