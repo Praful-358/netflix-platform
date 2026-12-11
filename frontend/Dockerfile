@@ -13,12 +13,17 @@ ENV VITE_APP_API_ENDPOINT_URL=/api/tmdb
 
 RUN yarn build
 
-# Production stage: non-root Nginx
+# Production stage: patched, non-root Nginx
 FROM nginxinc/nginx-unprivileged:stable-alpine
 
-# Update Alpine packages to include available security fixes
 USER root
-RUN apk upgrade --no-cache
+
+# Remove unused version-pinned modules and install patched Nginx
+RUN sed -i '/^nginx=/d' /etc/apk/world \
+    && apk del nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt \
+    && apk add --no-cache nginx \
+    && apk upgrade --no-cache \
+    && nginx -v
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
