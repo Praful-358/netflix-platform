@@ -3,12 +3,12 @@
 frontend:
   image:
     repository: 571600864416.dkr.ecr.ap-south-1.amazonaws.com/netflix-frontend
-    tag: "bootstrap"
+    tag: "080642c61b14"
 
 backend:
   image:
     repository: 571600864416.dkr.ecr.ap-south-1.amazonaws.com/netflix-backend
-    tag: "bootstrap"
+    tag: "080642c61b14"
 
 externalSecrets:
   region: ap-south-1
