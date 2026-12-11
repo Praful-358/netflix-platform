@@ -16,6 +16,10 @@ RUN yarn build
 # Production stage: non-root Nginx
 FROM nginxinc/nginx-unprivileged:stable-alpine
 
+# Update Alpine packages to include available security fixes
+USER root
+RUN apk upgrade --no-cache
+
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
 
